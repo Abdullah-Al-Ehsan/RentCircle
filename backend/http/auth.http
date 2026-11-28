@@ -11,6 +11,7 @@ Content-Type: application/json
   "password": "Password123"
 }
 
+
 ### Login
 POST {{base}}/auth/login
 Content-Type: application/json
@@ -19,6 +20,7 @@ Content-Type: application/json
   "email": "test@example.com",
   "password": "Password123"
 }
+
 
 ### Bad phone (should fail with 400)
 POST {{base}}/auth/register
@@ -30,3 +32,11 @@ Content-Type: application/json
   "phone": "12345",
   "password": "Password123"
 }
+
+
+### Refresh (uses the cookie saved by Login)
+POST {{base}}/auth/refresh
+
+
+### Logout
+POST {{base}}/auth/logout

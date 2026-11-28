@@ -15,6 +15,10 @@ export class UsersService {
     return this.users.findOneBy({ phone });
   }
 
+    findById(id: string) {
+    return this.users.findOneBy({ id });
+  }
+
   create(data: Partial<User>) {
     return this.users.save(this.users.create(data));
   }

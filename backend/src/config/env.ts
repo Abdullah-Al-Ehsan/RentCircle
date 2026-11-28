@@ -10,9 +10,12 @@ const schema = z.object({
   DB_NAME: z.string().min(1),
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_ACCESS_TTL_SECONDS: z.coerce.number().default(900),
+  REFRESH_TTL_DAYS: z.coerce.number().default(30),
 });
 
+
 export type Env = z.infer<typeof schema>;
+
 
 export function validateEnv(config: Record<string, unknown>): Env {
   return schema.parse(config);

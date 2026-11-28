@@ -1,7 +1,10 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, Post, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
-import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
+import { RegisterDto } from './dto/register.dto.js';
+
+const COOKIE_NAME = 'refresh_token';
 
 @Controller('auth')
 export class AuthController {
@@ -14,7 +17,52 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(200)
-  login(@Body() dto: LoginDto) {
-    return this.auth.login(dto);
+  async login(
+    @Body() dto: LoginDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.auth.login(dto, this.device(req));
+    this.setRefreshCookie(res, result.refreshToken, result.refreshExpiresAt);
+    return { accessToken: result.accessToken, user: result.user };
+  }
+
+  @Post('refresh')
+  @HttpCode(200)
+  async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const token = req.cookies?.[COOKIE_NAME] as string | undefined;
+    try {
+      const result = await this.auth.refresh(token, this.device(req));
+      this.setRefreshCookie(res, result.refreshToken, result.refreshExpiresAt);
+      return { accessToken: result.accessToken, user: result.user };
+    } catch (err) {
+      this.clearRefreshCookie(res);
+      throw err;
+    }
+  }
+
+  @Post('logout')
+  @HttpCode(204)
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    await this.auth.logout(req.cookies?.[COOKIE_NAME] as string | undefined);
+    this.clearRefreshCookie(res);
+  }
+
+  private device(req: Request): string | null {
+    return req.headers['user-agent']?.slice(0, 200) ?? null;
+  }
+
+  private setRefreshCookie(res: Response, token: string, expires: Date) {
+    res.cookie(COOKIE_NAME, token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/api/v1/auth',
+      expires,
+    });
+  }
+
+  private clearRefreshCookie(res: Response) {
+    res.clearCookie(COOKIE_NAME, { path: '/api/v1/auth' });
   }
 }

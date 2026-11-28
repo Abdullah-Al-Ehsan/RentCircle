@@ -1,19 +1,27 @@
-import { ConflictException, ForbiddenException, Injectable, UnauthorizedException,
+import { randomUUID } from 'node:crypto';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { hash, verify } from 'argon2';
-import { UsersService } from '../users/users.service.js';
+import type { Env } from '../config/env.js';
+import { SessionsService } from '../sessions/sessions.service.js';
 import { User, UserStatus } from '../users/entities/user.entity.js';
-import { RegisterDto } from './dto/register.dto.js';
+import { UsersService } from '../users/users.service.js';
 import { LoginDto } from './dto/login.dto.js';
-
-
+import { RegisterDto } from './dto/register.dto.js';
 
 @Injectable()
 export class AuthService {
   constructor(
     private readonly users: UsersService,
+    private readonly sessions: SessionsService,
     private readonly jwt: JwtService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -44,7 +52,7 @@ export class AuthService {
     }
   }
 
-  async login(dto: LoginDto) {
+  async login(dto: LoginDto, device: string | null) {
     const user = await this.users.findByEmail(dto.email.trim().toLowerCase());
     const passwordOk = user ? await verify(user.passwordHash, dto.password) : false;
 
@@ -55,8 +63,61 @@ export class AuthService {
       throw new ForbiddenException('Account is not active');
     }
 
+    // A new login starts a new family of refresh tokens.
+    return this.issueTokens(user, randomUUID(), device);
+  }
+
+  async refresh(token: string | undefined, device: string | null) {
+    if (!token) throw new UnauthorizedException('Missing refresh token');
+
+    const session = await this.sessions.findByToken(token);
+    if (!session) throw new UnauthorizedException('Invalid refresh token');
+
+    // A used or revoked token showing up again means it may have been stolen.
+    if (session.revokedAt) {
+      await this.sessions.revokeFamily(session.familyId);
+      throw new UnauthorizedException('Refresh token reuse detected');
+    }
+    if (session.expiresAt.getTime() < Date.now()) {
+      throw new UnauthorizedException('Refresh token expired');
+    }
+
+    // Only one concurrent request can spend this token.
+    const claimed = await this.sessions.revokeIfActive(session.id);
+    if (!claimed) {
+      await this.sessions.revokeFamily(session.familyId);
+      throw new UnauthorizedException('Refresh token reuse detected');
+    }
+
+    const user = await this.users.findById(session.userId);
+    if (!user || user.status !== UserStatus.ACTIVE) {
+      await this.sessions.revokeFamily(session.familyId);
+      throw new UnauthorizedException('Account is not active');
+    }
+
+    return this.issueTokens(user, session.familyId, device);
+  }
+
+  async logout(token: string | undefined): Promise<void> {
+    if (!token) return;
+    const session = await this.sessions.findByToken(token);
+    if (session) await this.sessions.revokeFamily(session.familyId);
+  }
+
+  private async issueTokens(user: User, familyId: string, device: string | null) {
     const accessToken = await this.jwt.signAsync({ sub: user.id, role: user.role });
-    return { accessToken, user: this.publicUser(user) };
+    const refresh = await this.sessions.create(
+      user.id,
+      familyId,
+      this.config.get('REFRESH_TTL_DAYS'),
+      device,
+    );
+    return {
+      accessToken,
+      refreshToken: refresh.token,
+      refreshExpiresAt: refresh.expiresAt,
+      user: this.publicUser(user),
+    };
   }
 
   private normalizePhone(phone: string): string {
