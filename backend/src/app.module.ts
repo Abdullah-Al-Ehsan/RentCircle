@@ -8,6 +8,7 @@ import { HealthModule } from './health/health.module.js';
 import { UsersModule } from './users/users.module.js';
 import { SessionsModule } from './sessions/sessions.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { RedisModule } from './redis/redis.module.js';
 
 
 @Module({
@@ -30,6 +31,7 @@ import { AuthModule } from './auth/auth.module.js';
     UsersModule,
     SessionsModule,
     AuthModule,
+    RedisModule,
   ],
   controllers: [AppController],
   providers: [AppService],
