@@ -1,0 +1,32 @@
+@base = http://localhost:3000/api/v1
+
+### Register
+POST {{base}}/auth/register
+Content-Type: application/json
+
+{
+  "name": "Test User",
+  "email": "test@example.com",
+  "phone": "01712345678",
+  "password": "Password123"
+}
+
+### Login
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "Password123"
+}
+
+### Bad phone (should fail with 400)
+POST {{base}}/auth/register
+Content-Type: application/json
+
+{
+  "name": "Bad Phone",
+  "email": "bad@example.com",
+  "phone": "12345",
+  "password": "Password123"
+}

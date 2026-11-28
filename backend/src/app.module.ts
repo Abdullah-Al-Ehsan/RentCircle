@@ -7,6 +7,7 @@ import { validateEnv, type Env } from './config/env.js';
 import { HealthModule } from './health/health.module.js';
 import { UsersModule } from './users/users.module.js';
 import { SessionsModule } from './sessions/sessions.module.js';
+import { AuthModule } from './auth/auth.module.js';
 
 
 @Module({
@@ -28,6 +29,7 @@ import { SessionsModule } from './sessions/sessions.module.js';
     }),
     UsersModule,
     SessionsModule,
+    AuthModule,
   ],
   controllers: [AppController],
   providers: [AppService],
