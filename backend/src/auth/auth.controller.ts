@@ -3,17 +3,38 @@ import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
+import { ResendEmailOtpDto } from './dto/resend-email-otp.dto/resend-email-otp.dto.js';
+import { VerifyEmailDto } from './dto/verify-email.dto/verify-email.dto.js';
+
+
 
 const COOKIE_NAME = 'refresh_token';
 
+
+
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(private readonly auth: AuthService) { }
 
+  
   @Post('register')
   register(@Body() dto: RegisterDto) {
     return this.auth.register(dto);
   }
+
+
+  @Post('verify-email')
+  @HttpCode(200)
+  verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.auth.verifyEmail(dto);
+  }
+
+  @Post('resend-email-otp')
+  @HttpCode(200)
+  resendEmailOtp(@Body() dto: ResendEmailOtpDto) {
+    return this.auth.resendEmailOtp(dto);
+  }
+
 
   @Post('login')
   @HttpCode(200)

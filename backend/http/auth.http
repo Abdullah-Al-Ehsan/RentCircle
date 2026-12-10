@@ -40,3 +40,55 @@ POST {{base}}/auth/refresh
 
 ### Logout
 POST {{base}}/auth/logout
+
+
+
+
+
+### OTP 1. Register a new user (code is printed in the server terminal)
+POST {{base}}/auth/register
+Content-Type: application/json
+
+{
+  "name": "Otp User",
+  "email": "otp1@example.com",
+  "phone": "01612345678",
+  "password": "password123"
+}
+
+
+
+### OTP 2. Verify with a wrong code (400)
+POST {{base}}/auth/verify-email
+Content-Type: application/json
+
+{ "email": "otp1@example.com", "code": "000000" }
+
+
+
+
+### OTP 3. Verify with the real code from the terminal (replace 123456)
+POST {{base}}/auth/verify-email
+Content-Type: application/json
+
+{ "email": "otp1@example.com", "code": "812779" }
+
+
+
+
+### OTP 4. Resend for the registered user
+POST {{base}}/auth/resend-email-otp
+Content-Type: application/json
+
+{ "email": "otp1@example.com" }
+
+
+
+
+### OTP 5. Resend for an unknown email (same 200 response)
+POST {{base}}/auth/resend-email-otp
+Content-Type: application/json
+
+{ "email": "nobody-here@example.com" }
+
+

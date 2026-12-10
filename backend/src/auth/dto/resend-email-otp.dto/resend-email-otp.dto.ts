@@ -1,3 +1,4 @@
+
 import { IsEmail, MaxLength } from 'class-validator';
 
 export class ResendEmailOtpDto {

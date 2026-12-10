@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import {
+ BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -12,16 +14,24 @@ import type { Env } from '../config/env.js';
 import { SessionsService } from '../sessions/sessions.service.js';
 import { User, UserStatus } from '../users/entities/user.entity.js';
 import { UsersService } from '../users/users.service.js';
+import { EmailOtpService } from './email-otp.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
+import { ResendEmailOtpDto } from './dto/resend-email-otp.dto/resend-email-otp.dto.js';
+import { VerifyEmailDto } from './dto/verify-email.dto/verify-email.dto.js';
+
+
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly users: UsersService,
     private readonly sessions: SessionsService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService<Env, true>,
+    private readonly otp: EmailOtpService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -43,6 +53,7 @@ export class AuthService {
         phone,
         passwordHash,
       });
+      await this.sendSignupCode(email);
       return this.publicUser(user);
     } catch (err) {
       if ((err as { code?: string }).code === '23505') {
@@ -50,6 +61,31 @@ export class AuthService {
       }
       throw err;
     }
+  }
+
+  async verifyEmail(dto: VerifyEmailDto) {
+    const email = dto.email.trim().toLowerCase();
+    const ok = await this.otp.verify(email, dto.code);
+    const user = ok ? await this.users.findByEmail(email) : null;
+
+
+    if (!ok || !user) throw new BadRequestException('Invalid or expired code');
+
+    if (!user.emailVerifiedAt) await this.users.markEmailVerified(user.id);
+    return { message: 'Email verified' };
+  }
+
+  async resendEmailOtp(dto: ResendEmailOtpDto) {
+    const email = dto.email.trim().toLowerCase();
+
+
+    await this.otp.enforceSendLimits(email);
+
+    const user = await this.users.findByEmail(email);
+    if (user && !user.emailVerifiedAt) {
+      await this.otp.createAndSend(email);
+    }
+    return { message: 'If the account exists and is not verified, a new code was sent' };
   }
 
   async login(dto: LoginDto, device: string | null) {
@@ -63,7 +99,7 @@ export class AuthService {
       throw new ForbiddenException('Account is not active');
     }
 
-    
+
     return this.issueTokens(user, randomUUID(), device);
   }
 
@@ -72,6 +108,7 @@ export class AuthService {
 
     const session = await this.sessions.findByToken(token);
     if (!session) throw new UnauthorizedException('Invalid refresh token');
+
 
     if (session.revokedAt) {
       await this.sessions.revokeFamily(session.familyId);
@@ -101,6 +138,14 @@ export class AuthService {
     if (!token) return;
     const session = await this.sessions.findByToken(token);
     if (session) await this.sessions.revokeFamily(session.familyId);
+  }
+
+  private async sendSignupCode(email: string) {
+    try {
+      await this.otp.issue(email);
+    } catch (err) {
+      this.logger.error(`Could not send signup code: ${(err as Error).message}`);
+    }
   }
 
   private async issueTokens(user: User, familyId: string, device: string | null) {
