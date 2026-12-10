@@ -6,6 +6,7 @@ import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import type { Env } from '../config/env.js';
 import { SessionsModule } from '../sessions/sessions.module.js';
+import { EmailOtpService } from './email-otp.service.js';
 
 
 @Module({
@@ -21,6 +22,6 @@ import { SessionsModule } from '../sessions/sessions.module.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService],
+  providers: [AuthService, EmailOtpService],
 })
 export class AuthModule {}

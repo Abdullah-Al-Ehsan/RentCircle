@@ -63,7 +63,7 @@ export class AuthService {
       throw new ForbiddenException('Account is not active');
     }
 
-    // A new login starts a new family of refresh tokens.
+    
     return this.issueTokens(user, randomUUID(), device);
   }
 
@@ -73,7 +73,6 @@ export class AuthService {
     const session = await this.sessions.findByToken(token);
     if (!session) throw new UnauthorizedException('Invalid refresh token');
 
-    // A used or revoked token showing up again means it may have been stolen.
     if (session.revokedAt) {
       await this.sessions.revokeFamily(session.familyId);
       throw new UnauthorizedException('Refresh token reuse detected');
@@ -82,7 +81,7 @@ export class AuthService {
       throw new UnauthorizedException('Refresh token expired');
     }
 
-    // Only one concurrent request can spend this token.
+
     const claimed = await this.sessions.revokeIfActive(session.id);
     if (!claimed) {
       await this.sessions.revokeFamily(session.familyId);

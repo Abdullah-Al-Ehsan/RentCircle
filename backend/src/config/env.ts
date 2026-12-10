@@ -12,6 +12,7 @@ const schema = z.object({
   JWT_ACCESS_TTL_SECONDS: z.coerce.number().default(900),
   REFRESH_TTL_DAYS: z.coerce.number().default(30),
   REDIS_URL: z.string().default('redis://127.0.0.1:16379'),
+  OTP_HMAC_SECRET: z.string().min(32),
 });
 
 

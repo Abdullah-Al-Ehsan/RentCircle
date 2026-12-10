@@ -9,6 +9,7 @@ import { UsersModule } from './users/users.module.js';
 import { SessionsModule } from './sessions/sessions.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { RedisModule } from './redis/redis.module.js';
+import { AdaptersModule } from './adapters/adapters.module.js';
 
 
 @Module({
@@ -32,6 +33,7 @@ import { RedisModule } from './redis/redis.module.js';
     SessionsModule,
     AuthModule,
     RedisModule,
+    AdaptersModule,
   ],
   controllers: [AppController],
   providers: [AppService],
