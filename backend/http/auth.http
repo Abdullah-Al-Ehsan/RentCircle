@@ -92,3 +92,48 @@ Content-Type: application/json
 { "email": "nobody-here@example.com" }
 
 
+
+
+
+
+
+
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2OWI2YzUwNi0xOWU0LTQ5M2QtYjRhOC02ODUzZGQ0ODI5YzMiLCJyb2xlIjoiVVNFUiIsImlhdCI6MTc5NjkyOTkzMiwiZXhwIjoxNzk2OTMwODMyfQ.yH5p9X7TUfs9OQp3MRTA8SV4j6JmzU-SApUwoFbKrTQ
+
+### ME 1. No token (401)
+GET {{base}}/users/me
+
+
+### ME 2. Garbage token (401)
+GET {{base}}/users/me
+Authorization: Bearer not.a.real.token
+
+
+### ME 3. Valid token (200)
+GET {{base}}/users/me
+Authorization: Bearer {{token}}
+
+
+### ME 4. Change name (200)
+PATCH {{base}}/users/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Renamed User" }
+
+
+### ME 5. Try to change role (400)
+PATCH {{base}}/users/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "role": "ADMIN" }
+
+
+### ME 6. Too-short name (400)
+PATCH {{base}}/users/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "A" }
+

@@ -14,6 +14,7 @@ import { EmailOtpService } from './email-otp.service.js';
     UsersModule,
     SessionsModule,
     JwtModule.registerAsync({
+      global: true,
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => ({
         secret: config.get('JWT_ACCESS_SECRET'),
@@ -24,4 +25,4 @@ import { EmailOtpService } from './email-otp.service.js';
   controllers: [AuthController],
   providers: [AuthService, EmailOtpService],
 })
-export class AuthModule {}
+export class AuthModule { }
