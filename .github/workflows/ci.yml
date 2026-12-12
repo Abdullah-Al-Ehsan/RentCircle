@@ -54,9 +54,9 @@ jobs:
       OTP_HMAC_SECRET: ci-only-otp-hmac-secret-at-least-32-characters
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
