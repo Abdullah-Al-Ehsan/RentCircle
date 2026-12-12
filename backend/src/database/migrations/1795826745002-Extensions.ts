@@ -10,7 +10,7 @@ export class Extensions1795826745002 implements MigrationInterface {
   }
 
 
-  public async down(queryRunner: QueryRunner): Promise<void> {
+  public async down(_queryRunner: QueryRunner): Promise<void> {
     
   }
 
