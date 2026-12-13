@@ -1,4 +1,4 @@
-import type { INestApplication } from '@nestjs/common';
+import type { INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { EmailAdapter } from '../../src/adapters/email.adapter.js';
@@ -13,9 +13,9 @@ export interface SentEmail {
 }
 
 
-export async function createTestApp() {
+export async function createTestApp(extraModules: Type[] = []) {
   const sent: SentEmail[] = [];
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule, ...extraModules] })
     .overrideProvider(EmailAdapter)
     .useValue({
       send: (to: string, subject: string, body: string) => {

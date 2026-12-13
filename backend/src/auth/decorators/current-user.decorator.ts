@@ -5,6 +5,7 @@ import type { UserRole } from '../../users/entities/user.entity.js';
 export interface AuthUser {
   id: string;
   role: UserRole;
+  emailVerified: boolean;
 }
 
 export const CurrentUser = createParamDecorator(

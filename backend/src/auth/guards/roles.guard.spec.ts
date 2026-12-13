@@ -35,8 +35,8 @@ function contextFor(instance: object, method: string, user?: AuthUser): Executio
 
 describe('RolesGuard', () => {
   const guard = new RolesGuard(new Reflector());
-  const admin: AuthUser = { id: 'a1', role: UserRole.ADMIN };
-  const user: AuthUser = { id: 'u1', role: UserRole.USER };
+  const admin: AuthUser = { id: 'a1', role: UserRole.ADMIN, emailVerified: true };
+  const user: AuthUser = { id: 'u1', role: UserRole.USER, emailVerified: true };
   const sample = new SampleController();
   const adminController = new AdminController();
 
