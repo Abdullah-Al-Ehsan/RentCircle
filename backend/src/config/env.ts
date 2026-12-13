@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
+
+
 const schema = z.object({
+
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().default(3000),
   DB_HOST: z.string().min(1),
@@ -13,7 +16,10 @@ const schema = z.object({
   REFRESH_TTL_DAYS: z.coerce.number().default(30),
   REDIS_URL: z.string().default('redis://127.0.0.1:16379'),
   OTP_HMAC_SECRET: z.string().min(32),
+  APP_BASE_URL: z.url().default('http://localhost:3001'),
+
 });
+
 
 
 export type Env = z.infer<typeof schema>;

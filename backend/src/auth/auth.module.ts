@@ -8,8 +8,7 @@ import type { Env } from '../config/env.js';
 import { SessionsModule } from '../sessions/sessions.module.js';
 import { EmailOtpService } from './email-otp.service.js';
 import { LoginThrottleService } from './login-throttle.service.js';
-
-
+import { PasswordResetService } from './password-reset.service.js';
 
 @Module({
   imports: [
@@ -25,6 +24,6 @@ import { LoginThrottleService } from './login-throttle.service.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, EmailOtpService, LoginThrottleService],
+  providers: [AuthService, EmailOtpService, LoginThrottleService, PasswordResetService],
 })
-export class AuthModule { }
+export class AuthModule {}

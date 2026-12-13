@@ -5,6 +5,10 @@ import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { ResendEmailOtpDto } from './dto/resend-email-otp.dto/resend-email-otp.dto.js';
 import { VerifyEmailDto } from './dto/verify-email.dto/verify-email.dto.js';
+import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
+import { ResetPasswordDto } from './dto/reset-password.dto.js';
+import { PasswordResetService } from './password-reset.service.js';
+
 
 
 
@@ -14,7 +18,11 @@ const COOKIE_NAME = 'refresh_token';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) { }
+
+  constructor(
+    private readonly auth: AuthService,
+    private readonly passwordReset: PasswordResetService,
+  ) { }
 
 
   @Post('register')
@@ -34,6 +42,24 @@ export class AuthController {
   resendEmailOtp(@Body() dto: ResendEmailOtpDto) {
     return this.auth.resendEmailOtp(dto);
   }
+
+
+
+  @Post('forgot-password')
+  @HttpCode(200)
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.passwordReset.requestReset(dto.email);
+  }
+
+
+
+  @Post('reset-password')
+  @HttpCode(200)
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.passwordReset.reset(dto.token, dto.newPassword);
+  }
+
+
 
 
   @Post('login')

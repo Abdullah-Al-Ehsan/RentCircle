@@ -137,3 +137,37 @@ Content-Type: application/json
 
 { "name": "A" }
 
+
+
+
+### RESET 1. Register a user for the reset test
+POST {{base}}/auth/register
+Content-Type: application/json
+
+{
+  "name": "Reset Demo",
+  "email": "reset1@example.com",
+  "phone": "01512345678",
+  "password": "Password123"
+}
+
+
+### RESET 2. Ask for a reset link (the link is printed in the server terminal)
+POST {{base}}/auth/forgot-password
+Content-Type: application/json
+
+{ "email": "reset1@example.com" }
+
+
+### RESET 3. Use the token from the link (replace the placeholder with the 43 characters after token=)
+POST {{base}}/auth/reset-password
+Content-Type: application/json
+
+{ "token": "PASTE_THE_43_CHARACTER_TOKEN_HERE", "newPassword": "NewPassword123" }
+
+
+### RESET 4. Login with the new password (200)
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "email": "reset1@example.com", "password": "NewPassword123" }

@@ -68,3 +68,4 @@ jobs:
       - run: npm test
       - run: npm run migration:run
       - run: npm run test:e2e
+      

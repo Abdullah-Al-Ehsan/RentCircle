@@ -7,7 +7,7 @@ import { User } from './entities/user.entity.js';
 
 @Injectable()
 export class UsersService {
-  constructor(@InjectRepository(User) private readonly users: Repository<User>) {}
+  constructor(@InjectRepository(User) private readonly users: Repository<User>) { }
 
   findByEmail(email: string) {
     return this.users.findOneBy({ email });
@@ -28,6 +28,12 @@ export class UsersService {
   markEmailVerified(id: string) {
     return this.users.update({ id }, { emailVerifiedAt: new Date() });
   }
+
+
+  updatePasswordHash(id: string, passwordHash: string) {
+    return this.users.update({ id }, { passwordHash });
+  }
+
 
   async getProfile(id: string) {
     const user = await this.findById(id);
