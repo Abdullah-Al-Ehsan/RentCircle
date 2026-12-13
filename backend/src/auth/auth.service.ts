@@ -20,6 +20,7 @@ import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { ResendEmailOtpDto } from './dto/resend-email-otp.dto/resend-email-otp.dto.js';
 import { VerifyEmailDto } from './dto/verify-email.dto/verify-email.dto.js';
+import { LoginThrottleService } from './login-throttle.service.js';
 
 
 
@@ -34,11 +35,14 @@ export class AuthService implements OnModuleInit {
     private readonly jwt: JwtService,
     private readonly config: ConfigService<Env, true>,
     private readonly otp: EmailOtpService,
+    private readonly throttle: LoginThrottleService,
   ) { }
 
   async onModuleInit(): Promise<void> {
     this.dummyHash = await hash(randomUUID());
   }
+
+
 
   async register(dto: RegisterDto) {
     const email = dto.email.trim().toLowerCase();
@@ -69,6 +73,8 @@ export class AuthService implements OnModuleInit {
     }
   }
 
+
+
   async verifyEmail(dto: VerifyEmailDto) {
     const email = dto.email.trim().toLowerCase();
     const ok = await this.otp.verify(email, dto.code);
@@ -94,20 +100,37 @@ export class AuthService implements OnModuleInit {
     return { message: 'If the account exists and is not verified, a new code was sent' };
   }
 
-  async login(dto: LoginDto, device: string | null) {
-     const user = await this.users.findByEmail(dto.email.trim().toLowerCase());
-     const passwordOk = await verify(user?.passwordHash ?? this.dummyHash, dto.password);
+
+
+
+
+  async login(dto: LoginDto, device: string | null, ip: string) {
+    const email = dto.email.trim().toLowerCase();
+
+    // Count this attempt first (atomically). If this IP, or this IP + account, has tried too often,
+    //  we refuse here, before any argon2 work.
+    await this.throttle.begin(ip, email);
+
+    const user = await this.users.findByEmail(email);
+    
+    const passwordOk = await verify(user?.passwordHash ?? this.dummyHash, dto.password);
 
     if (!user || !passwordOk) {
       throw new UnauthorizedException('Invalid email or password');
     }
+
+    await this.throttle.recordSuccess(ip, email);
+
     if (user.status !== UserStatus.ACTIVE) {
       throw new ForbiddenException('Account is not active');
     }
 
-
     return this.issueTokens(user, randomUUID(), device);
   }
+
+
+
+
 
   async refresh(token: string | undefined, device: string | null) {
     if (!token) throw new UnauthorizedException('Missing refresh token');

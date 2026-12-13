@@ -16,7 +16,7 @@ const COOKIE_NAME = 'refresh_token';
 export class AuthController {
   constructor(private readonly auth: AuthService) { }
 
-  
+
   @Post('register')
   register(@Body() dto: RegisterDto) {
     return this.auth.register(dto);
@@ -43,7 +43,7 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.auth.login(dto, this.device(req));
+    const result = await this.auth.login(dto, this.device(req), req.ip ?? 'unknown');
     this.setRefreshCookie(res, result.refreshToken, result.refreshExpiresAt);
     return { accessToken: result.accessToken, user: result.user };
   }
