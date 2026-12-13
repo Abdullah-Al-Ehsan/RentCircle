@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import {
- BadRequestException,
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
+  OnModuleInit,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -23,8 +24,9 @@ import { VerifyEmailDto } from './dto/verify-email.dto/verify-email.dto.js';
 
 
 @Injectable()
-export class AuthService {
+export class AuthService implements OnModuleInit {
   private readonly logger = new Logger(AuthService.name);
+  private dummyHash!: string;
 
   constructor(
     private readonly users: UsersService,
@@ -32,7 +34,11 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly config: ConfigService<Env, true>,
     private readonly otp: EmailOtpService,
-  ) {}
+  ) { }
+
+  async onModuleInit(): Promise<void> {
+    this.dummyHash = await hash(randomUUID());
+  }
 
   async register(dto: RegisterDto) {
     const email = dto.email.trim().toLowerCase();
@@ -89,8 +95,8 @@ export class AuthService {
   }
 
   async login(dto: LoginDto, device: string | null) {
-    const user = await this.users.findByEmail(dto.email.trim().toLowerCase());
-    const passwordOk = user ? await verify(user.passwordHash, dto.password) : false;
+     const user = await this.users.findByEmail(dto.email.trim().toLowerCase());
+     const passwordOk = await verify(user?.passwordHash ?? this.dummyHash, dto.password);
 
     if (!user || !passwordOk) {
       throw new UnauthorizedException('Invalid email or password');
