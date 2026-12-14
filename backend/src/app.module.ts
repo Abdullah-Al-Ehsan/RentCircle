@@ -10,6 +10,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { AdaptersModule } from './adapters/adapters.module.js';
 import { SettingsModule } from './settings/settings.module.js';
+import { CategoriesModule } from './categories/categories.module.js';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { SettingsModule } from './settings/settings.module.js';
     RedisModule,
     AdaptersModule,
     SettingsModule,
+    CategoriesModule,
   ],
   controllers: [],
   providers: [],
