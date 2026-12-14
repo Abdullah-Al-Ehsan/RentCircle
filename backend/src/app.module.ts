@@ -11,6 +11,7 @@ import { RedisModule } from './redis/redis.module.js';
 import { AdaptersModule } from './adapters/adapters.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
+import { ItemsModule } from './items/items.module.js';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { CategoriesModule } from './categories/categories.module.js';
     AdaptersModule,
     SettingsModule,
     CategoriesModule,
+    ItemsModule,
   ],
   controllers: [],
   providers: [],
