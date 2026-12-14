@@ -17,6 +17,7 @@ const schema = z.object({
   REDIS_URL: z.string().default('redis://127.0.0.1:16379'),
   OTP_HMAC_SECRET: z.string().min(32),
   APP_BASE_URL: z.url().default('http://localhost:3001'),
+  CORS_ORIGINS: z.string().optional(),
 
 });
 

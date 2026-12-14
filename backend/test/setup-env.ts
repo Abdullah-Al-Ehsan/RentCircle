@@ -1,4 +1,6 @@
+
 import { config } from 'dotenv';
 
-// Runs before every e2e test file. Missing file is fine (CI has no .env.test).
 config({ path: '.env.test', override: true, quiet: true });
+
+process.env.CORS_ORIGINS = 'http://localhost:3001,http://localhost:3002';
