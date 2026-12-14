@@ -1,3 +1,4 @@
+
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -8,7 +9,7 @@ import { SessionsModule } from './sessions/sessions.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { AdaptersModule } from './adapters/adapters.module.js';
-
+import { SettingsModule } from './settings/settings.module.js';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { AdaptersModule } from './adapters/adapters.module.js';
     AuthModule,
     RedisModule,
     AdaptersModule,
+    SettingsModule,
   ],
   controllers: [],
   providers: [],
