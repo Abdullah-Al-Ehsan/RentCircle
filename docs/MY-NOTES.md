@@ -1,2 +1,224 @@
 
 
+# My RentCircle notes (personal, casual)
+
+## Starting my day
+- Open Docker Desktop, wait until the engine is running
+- `docker start rentcircle-redis`, check with `docker exec -it rentcircle-redis redis-cli ping` (should say PONG)
+- PostgreSQL runs on its own. If psql can't connect, start the `postgresql-x64-18` service from Services
+- If psql isn't found: `$env:Path += ";C:\Program Files\PostgreSQL\18\bin"`
+- `cd D:\Projects\RentCircle\RentCircle\backend` then `npm run start:dev`
+- Open http://localhost:3000/health, should say db up and redis up
+- OTP code (dev): read the server terminal, the console email adapter prints it there
+- Handy: `psql -U postgres -d rentcircle -P pager=off -c "select ..."`
+- Handy: check the seed data with `psql -U postgres -d rentcircle -P pager=off -c "select key, value from settings order by key"` (8 rows) and `... -c "select name, slug, min_trust, needs_approval, enabled from categories order by position"` (11 rows)
+- Handy: Postgres 18 also lists NOT NULL rules in `pg_constraint`, so when listing the constraints of a table add `and contype <> 'n'`
+- Manual requests: `backend/http/auth.http` (VS Code REST Client, click Send Request)
+- Wrong-password logins in manual tests count toward the login rate limit (see Quick fixes)
+- Manual requests RESET 1 to 4 in `auth.http` try forgot and reset password. The link with the token is printed in the server terminal
+- Public API check in the browser: `http://localhost:3000/api/v1/categories`
+- Before every commit, inside `backend`:
+  - `npm run lint`
+  - `npx tsc --noEmit` (only thing that type-checks test files, CI doesn't)
+  - Since Step 13 the same check is `npm run typecheck`, and CI runs it too, so the "CI doesn't" part above is out of date. Use the script: `npx tsc` outside `backend` offers a fake package
+  - `npm test` (unit tests, no Docker needed)
+  - `npm run test:e2e` (needs Docker + Redis + Postgres)
+- Current totals: 175 unit tests in 16 files, 176 e2e tests in 14 files. If a number is lower, a file didn't run
+- Run one e2e file: `npx vitest run --config ./vitest.config.e2e.ts test/users-me.e2e-spec.ts`
+- New migration: run BOTH `npm run migration:run` and `npm run migration:run:test`
+- A new migration file from `npx typeorm migration:create ...`: keep the generated import line and the `export class Name<number> implements MigrationInterface {` line (TypeORM needs the number in the class name), and replace only the two empty `up` and `down` methods inside the class
+- Making files: use a Nest generator where one exists (`npx nest g ...`, `npx typeorm migration:create`). Test files and scripts have no generator, so `New-Item`. Run `Get-Location` first, a file one folder too high gets skipped silently by Vitest
+- Commit from the repo ROOT: `cd ..`, `git status --short` (no .env or .env.test in the list), `git add .`, `git commit -m "..."`, `git push`, `cd backend`
+- Share code with Claude: from the repo root run `powershell -ExecutionPolicy Bypass -File .\make-dump.ps1`, upload `project-dump.txt`. Top of it lists what was skipped
+- Quick fixes:
+  - "cannot find the file specified" docker pipe error = Docker Desktop not open
+  - `ECONNREFUSED 127.0.0.1:16379` or health test gives 503 = Redis container not running
+  - psql not found at D:\PostgreSQL: it is on C:
+  - Docker "ports not available" on 6379: Windows reserves 6354-6753, that's why Redis uses 16379 (check: `netsh interface ipv4 show excludedportrange protocol=tcp`)
+  - Failed container blocks the name: `docker rm -f rentcircle-redis`
+  - psql `\d users` cut off: add `-P pager=off`
+  - 409 Phone already registered in manual tests: old test user, use a fresh phone/email
+  - REST Client keeps cookies by itself, add `# @no-cookie-jar` to test "no cookie"
+  - `New-Item` and `npx` use the folder I'm in. In the repo root, a test file lands outside backend and Vitest silently skips it. Check the number of test files in the run output
+  - `npx tsc` outside `backend` offers to download a fake `tsc` package. Answer n, `cd backend` first
+  - `git add .` only adds the folder I'm in
+  - EBADENGINE warnings: my Node is 24.13.0, packages want 24.15+. Harmless
+  - Git LF/CRLF warning, psql code page warning: harmless
+  - Red squiggle in the editor after a new file: Ctrl+Shift+P, TypeScript: Restart TS Server
+  - Resend or verify email gives 503 "Verification is temporarily unavailable" = Redis is down on purpose (OTP fails closed). `docker start rentcircle-redis`
+  - Login gives 429 in manual tests = the rate limit (5 attempts per IP + account in 15 min). Wait, or clear it: `docker exec rentcircle-redis sh -c "redis-cli --scan --pattern 'login:attempts:*' | xargs redis-cli del"`
+  - `npm error ENOENT ... package.json` at the repo root = I'm not in `backend`. `cd backend` and check `Get-Location`
+  - `curl.exe` in PowerShell with JSON gives 400 "Expected property name" or "Bad hostname" = PowerShell ate the quotes. Pipe the body in: `'{"email":"a@b.com"}' | curl.exe -i -X POST <url> -H "Content-Type: application/json" --data-binary "@-"`
+  - `forgot-password` gives 429 in manual tests = 60 second cooldown (5 per hour per email). Clear it: `docker exec rentcircle-redis sh -c "redis-cli --scan --pattern 'pwreset:*' | xargs redis-cli del"`
+  - A browser call from the frontend fails with a CORS error = its origin isn't allowed. Add it to `CORS_ORIGINS` in `.env`. The app refuses to start if `CORS_ORIGINS` has `*` or an invalid value. After a manual test with `$env:CORS_ORIGINS`, run `Remove-Item Env:CORS_ORIGINS`
+  - `migration:run` says there is nothing to run = the migration file wasn't saved, or its class line was changed
+  - e2e says `relation "settings" does not exist` (or categories, items, rentals) = `npm run migration:run:test` wasn't run. New migrations always need both
+  - e2e seed tests find no settings = the test DB was wiped. Fix: `npx tsx node_modules/typeorm/cli.js migration:revert -d src/database/test-data-source.ts`, then `npm run migration:run:test`
+  - `typecheck` says `Cannot find module './x/x.module'` after a Nest generator = the generator wrote the import in `app.module.ts` without `.js`. ESM needs `.js` at the end
+
+## Where things are
+- Repo root: `D:\Projects\RentCircle\RentCircle`. Repo Abdullah-Al-Ehsan/RentCircle, branch main
+- `backend` = NestJS, ESM (relative imports end in .js). `frontend` = README only for now
+- At the repo ROOT: `.github/workflows/ci.yml`, `docs/MY-NOTES.md`, `make-dump.ps1`, `project-dump.txt` (ignored by git)
+- PostgreSQL 18.6 at `C:\Program Files\PostgreSQL\18`, port 5432, user postgres, with PostGIS 3.7, pg_trgm, btree_gist
+- Two databases: `rentcircle` (my dev data) and `rentcircle_test` (tests wipe it every test)
+- Redis: Docker container `rentcircle-redis` on 127.0.0.1:16379, volume `rentcircle-redis-data`. Tests use Redis db 1
+- Redis keys: OTP `otp:email:code|attempts|cooldown|hourly:<email>`, login limits `login:attempts:pair:<ip>:<sha256 of email>` and `login:attempts:ip:<ip>`
+- More Redis keys: password reset `pwreset:token:<sha256>`, `pwreset:user:<id>`, `pwreset:cooldown:<email>` and `pwreset:hourly:<email>`
+- API on localhost:3000, routes under `/api/v1`, `/health` outside the prefix
+- `backend/src/`: config/env.ts, common/configure-app.ts, database/ (data-source.ts, test-data-source.ts, migrations/), users/, sessions/, auth/ (guards, decorators, dto, email-otp.service.ts), adapters/, redis/, health/
+- `backend/src/auth/`: auth.service.ts, auth.controller.ts, email-otp.service.ts, login-throttle.service.ts, guards/ (jwt-auth.guard.ts, roles.guard.ts, verified-email.guard.ts), decorators/, dto/
+- `backend/src/auth/` also has password-reset.service.ts (+ spec) and dto/forgot-password.dto.ts and dto/reset-password.dto.ts
+- `backend/src/common/`: configure-app.ts, cors-origins.ts (+ spec), fail-closed.ts
+- `backend/src/settings/`: settings.module.ts, settings.service.ts (+ spec), entities/setting.entity.ts
+- `backend/src/categories/`: categories.module.ts, categories.service.ts (+ spec), categories.controller.ts, category-tree.ts (+ spec), entities/category.entity.ts
+- `backend/src/items/`: items.module.ts and entities/ (item.entity.ts, item-photo.entity.ts, blocked-date.entity.ts). No endpoints yet
+- `backend/src/rentals/`: rentals.module.ts and entities/rental.entity.ts (no endpoints yet), pricing/ (money.ts, rent-pricing.ts, each with a spec), fees/ (fee-input.ts, fee-rules.ts, cancellation.ts, late-fee.ts, each with a spec except fee-input.ts)
+- Migrations in `src/database/migrations/`: Extensions, UsersAndSessions, Settings, Categories, Items, Rentals
+- `backend/test/`: app, auth-register, auth-otp, auth-session, users-me (all `*.e2e-spec.ts`), setup-env.ts, helpers/test-app.ts
+- Also in `backend/test/`: auth-login-throttle and verified-email (both `*.e2e-spec.ts`), helpers/probe.module.ts
+- More e2e files in `backend/test/`: auth-password-reset, security-headers, settings, categories, items, rentals, fee-settings (all `*.e2e-spec.ts`)
+- Unit tests live next to the code as `*.spec.ts`. First one: `src/auth/guards/roles.guard.spec.ts`
+- All unit specs: roles.guard, verified-email.guard, auth.service, email-otp.service, login-throttle.service, password-reset.service (all in `src/auth`), redis.service (in `src/redis`), cors-origins (in `src/common`), settings.service (in `src/settings`), category-tree and categories.service (in `src/categories`), money and rent-pricing (in `src/rentals/pricing`), fee-rules, cancellation and late-fee (in `src/rentals/fees`)
+- `vitest.config.ts` = unit (`*.spec.ts`). `vitest.config.e2e.ts` = e2e (`*.e2e-spec.ts`), loads `test/setup-env.ts`, one file at a time
+- Env files: `.env` and `.env.test` are never committed, `.env.example` is
+- `.env.test` only overrides `DB_NAME=rentcircle_test` and `REDIS_URL=...16379/1`, the rest comes from `.env`
+- Keys: OTP_HMAC_SECRET, REFRESH_TTL_DAYS and the usual DB, JWT and Redis ones
+- Optional env keys: `APP_BASE_URL` (default `http://localhost:3001`, used for the link in emails and as the default allowed CORS origin) and `CORS_ORIGINS` (comma-separated origins, commented out in `.env.example`). `test/setup-env.ts` sets `CORS_ORIGINS` for the tests, so my own `.env` can't break them
+- npm scripts: start:dev, build, lint (oxlint), test, test:e2e, migration:run, migration:revert, migration:show, migration:run:test
+- Also the npm script `typecheck` (`tsc --noEmit`)
+- Test user (manual): test@example.com / Password123 / 01712345678 (stored as +8801712345678)
+- Manual reset demo user: reset1@example.com / 01512345678 (RESET 1 to 4 in `auth.http`). After a reset its password is NewPassword123
+- Seed data in migrations: settings keys max_rental_days, request_expiry_hours, late_grace_minutes, late_fee_rule, reminder_hours_before_return, cancel_policy_flexible, cancel_policy_moderate, cancel_policy_strict. Category slugs cameras, drones, projectors, speakers, camping-gear, event-items, tools, occasion-wear, instruments, sports-gear and vehicles (disabled)
+
+## How it works (my words)
+- env.ts (zod): app refuses to start if a .env value is missing
+- Database changes only through migrations, `synchronize` is false, so laptop, CI and production end up identical
+- `/health` returns 503 if Postgres or Redis is down
+- RedisService logs the first connection error as one warning, stays quiet while Redis is down, and logs "Redis connection restored" when it's back
+- `configureApp()` (prefix, cookie parser, validation pipe) is shared by main.ts and the tests, so tests behave like the real app
+- `configureApp()` also adds helmet (default security headers, no `X-Powered-By`) and CORS. Allowed origins come from `CORS_ORIGINS`, or just `APP_BASE_URL` if it isn't set. `parseOrigins` normalizes each origin (case, default port, trailing slash, path) and rejects `*`, non-http(s) values and invalid values, so the app stops at startup
+- CORS allows credentials (the refresh cookie), the headers Content-Type, Authorization and Idempotency-Key, and caches the preflight for 10 minutes. A disallowed origin gets no `Access-Control-Allow-Origin` (the cors package still sends `Allow-Credentials: true`, which grants nothing alone), so the browser blocks it. The server still answers, because the browser is what enforces CORS. Requests with no `Origin` header (curl, mobile app) are unaffected
+- Register: email lowercased, phone turned into +880..., password hashed with argon2id, a 6-digit code is sent. If sending fails, signup still works
+- Register answers 409 "Email already registered" or "Phone already registered", so it shows whether an email or phone has an account. That part is not changed yet
+- Login: same error for wrong email or wrong password. Gives a 15-min access token in the body and a refresh token in an httpOnly cookie (path /api/v1/auth, 30 days)
+- Login always runs one argon2 check. For an unknown email it checks against a dummy hash made at startup (`onModuleInit`) with the same settings, so the response time doesn't show whether an email exists
+- Login rate limits: two Redis counters in a fixed 15-minute window, 5 attempts per IP + account and 30 per IP. The attempt is counted (INCR) before the password check, so parallel guesses all count, and a blocked request gets 429 before any argon2 work. Unknown emails count like real ones. A correct password deletes the account counter and decrements the IP counter if it's above 0, so shared-IP users don't use up the budget. The IP comes from `req.ip`
+- If Redis is down, login fails open: it works without limits and logs an error. OTP fails closed (see OTP below)
+- Refresh: only the SHA-256 hash is stored, each token works once. An old token used again means maybe stolen, so the whole family is revoked. Two refreshes at the same time: exactly one wins. Logout revokes one family, other devices stay logged in
+- OTP: lives only in Redis as an HMAC. Dies after 10 min, 5 wrong guesses or one use. 1 send per 60s, 5 per hour. Answers never reveal if an email is registered
+- OTP fails closed: if Redis breaks in the send-limit, code-creation or verify path, `EmailOtpService.failClosed` logs the real error and answers 503. Our own 429s pass through unchanged. The 503 is the same for every email, so it reveals nothing
+- Forgot password emails a link with a random 43-character token. Redis stores only its SHA-256 for 30 minutes (`pwreset:token:<hash>`, the value is the user id). A new request replaces the old link. The token is consumed with GETDEL, so it works exactly once
+- Forgot password answers the same 200 for known, unknown and suspended emails. The cooldown (60s) and hourly (5) limits run before the user lookup. Only ACTIVE accounts get an email, and the email is sent without waiting, so a slow provider doesn't show which emails exist
+- Reset password hashes the new password (argon2id), ends every session of the user, and marks the email verified if it wasn't (they proved control of the mailbox). A too-short password gets a 400 before the token is used. Redis down gives 503 on both endpoints (shared `failClosed` helper in `src/common/fail-closed.ts`)
+- After a reset, an access token issued earlier stays valid until it expires (max 15 min), because the guard checks the user and not the session
+- `resend-email-otp` still awaits the email send (a slow provider could show which emails exist). `EmailOtpService` still has its own private copy of the fail-closed wrapper
+- JwtAuthGuard reads the user from the DB every request. The role inside the token is ignored, a role change or suspension applies on the very next request with the same token
+- JwtAuthGuard puts `id`, `role` and `emailVerified` on `request.user`, all from that same DB read (no extra query)
+- RolesGuard + `@Roles()`: must run after JwtAuthGuard. No route uses it yet, only the unit test
+- VerifiedEmailGuard: use as `@UseGuards(JwtAuthGuard, VerifiedEmailGuard)`. Answers 403 with `code: 'EMAIL_NOT_VERIFIED'` (the frontend keys off the code to show the OTP screen). Verifying works on the same token immediately. No real route uses it yet. `/users/me` stays open so the frontend can read `emailVerified`
+- PATCH /users/me accepts only `name`. UpdateMeDto uses `@ValidateIf(value !== undefined)` instead of `@IsOptional()`, so `{"name": null}` is a 400 and not a database crash (IsOptional lets null through)
+- Adapters: code asks for EmailAdapter and doesn't care what's behind it. Swap a provider with one line in `adapters.module.ts`
+- Background work (planned): cron jobs that look at DB state, not a queue, so a restart just picks up the same rows
+- Tests: emails are captured in memory (helpers/test-app.ts) so a test can read the OTP. Before every test the test DB and Redis db 1 are wiped, and the wipe refuses any database not named `*_test`. To skip the 60s OTP cooldown, tests delete the Redis key `otp:email:cooldown:<email>`
+- `createTestApp(extraModules)` takes an optional list of extra modules. The verified-email e2e test loads the test-only `ProbeModule` (route `/api/v1/probe/verified-only`, guarded by both guards). The real app never loads it
+- `resetState` saves the settings, runs `TRUNCATE users CASCADE` (which also empties every table that points at users: sessions, settings, items, item_photos, blocked_dates, rentals), then puts the settings back with `updated_by` empty. Categories have no link to users, so they are never touched
+- Tests that poke at seed data or at database rules run inside a transaction that is always rolled back (a `rolledBack` helper inside the test file). Tests that must commit clean up in `finally`
+- Unit tests = fake input, call the function, check output, no DB. E2E = real app + DB + Redis
+- CI order: install, lint, build, `npm test`, migrations on an empty PostGIS 18 DB, e2e. Runs on Node 24 with Postgres and Redis service containers
+- CI order now: install, lint, typecheck, build, `npm test`, migrations on an empty PostGIS 18 DB, e2e (since Step 13 `npm run typecheck` runs in CI)
+- `settings` table: key (text primary key), value (jsonb), description, updated_by, created_at, updated_at. The migration seeds 8 defaults from the rental rules. The database enforces: `max_rental_days` is a whole number from 1 to 7, snake_case keys, no JSON `null`. The shape of the other values is checked by the app. `SettingsService` is read-only for now (`getAll`, and `get` which throws for a missing key)
+- A cancellation tier applies when the hours before start are below `under_hours`, the smallest matching `under_hours` wins, and anything earlier than every tier is free. The reading is also written in each setting's description
+- `categories` table: self-referencing `parent_id` (tree), unique slug, `checklist` (a JSON array of `{key, label}`), `min_trust` (0 to 3), `needs_approval`, `enabled`, `position`. 11 seeded categories with 4 or 5 checklist items each. Drones have `min_trust` 2 and need item approval, vehicles are disabled (`min_trust` 3), all others are 0 and no approval. The database enforces: URL-safe unique slug, non-blank name, `min_trust` 0 to 3, checklist is an array, no category is its own parent, a category with children can't be deleted
+- `GET /api/v1/categories` is public. It returns the enabled categories as a tree (a disabled parent hides its children), ordered by `position` then `name`, with only: id, name, slug, minTrust, needsApproval, checklist, children
+- `items` table with enums `item_condition` (NEW, LIKE_NEW, GOOD, FAIR), `item_status` (DRAFT, PENDING, ACTIVE, PAUSED, REJECTED, ARCHIVED) and `cancel_policy` (FLEXIBLE, MODERATE, STRICT). Draft rule: location, area, price_day and condition may be empty only in DRAFT, REJECTED or ARCHIVED, while PENDING, ACTIVE and PAUSED need all four (`items_live_complete_check`). The "3+ photos to publish" rule is the app's job
+- Other `items` rules in the database: `1 <= min_rental_days <= max_rental_days <= 7`, prices above 0, deposit and market value at least 0, specs is a JSON object, non-blank title. `location` is `geography(Point, 4326)` (distances in metres with `ST_DWithin`), stored exactly and rounded to about 300 m only when served. `search_vec` is a generated English full-text column (title weight A, description B). Indexes: GiST on location, GIN on search_vec, GIN trigram on title, plus owner and category. Items are soft-deleted (`deleted_at`). Owner and category are `ON DELETE RESTRICT`. Money columns come back from Postgres as strings ("1000.00")
+- `item_photos` has a unique `file_key` and a position of 0 or more. `blocked_dates` requires `end_at > start_at`. Both are deleted with a hard-deleted item
+- `rentals` table, statuses REQUESTED, ACCEPTED, ACTIVE, RETURNED, COMPLETED, REJECTED, EXPIRED, CANCELLED, DISPUTED. Deposit statuses HELD, RETURNED, PARTIALLY_KEPT, KEPT, and `deposit_status` stays empty until pickup
+- No double booking: `rentals_no_overlap` is an exclusion constraint (gist) on `item_id` plus the half-open range `[start_at, end_at)`, for ACCEPTED and ACTIVE rentals only. Several REQUESTED rentals may overlap, back-to-back is fine, other statuses never block. A test runs 8 simultaneous accepts and exactly one wins
+- Other `rentals` rules in the database: length from 1 hour to 7 days. `(item_id, owner_id)` is one composite foreign key to `items (id, owner_id)`, so a rental can only name the item's real owner (the migration adds `items_id_owner_unique`). The renter can't be the owner, rate and total above 0, deposit 0 or more, `rules` is a JSON object. State rules: ACTIVE and RETURNED need `picked_up_at`, RETURNED needs `returned_at`, a return can't be before the pickup, `deposit_status` needs a recorded pickup. Everything is `ON DELETE RESTRICT`. Two partial indexes serve the cron jobs: REQUESTED by `respond_by`, ACTIVE by `end_at`
+- Only ACCEPTED and ACTIVE rentals block an item, so a rental returned early frees its time. A late return can run past `end_at` while the item is still out, so the rental engine's accept step has to check for overdue rentals, because the database can't
+- Money is handled in whole poisha (1 taka = 100 poisha). `toMinor("150.00")` gives 15000, `fromMinor` gives back a string like `"2750.00"` (the format of Postgres `numeric(12,2)`). Amounts with a sign, a comma or more than 2 decimals are rejected. `mulDivRound` multiplies and divides exactly with BigInt and rounds to the nearest, halves up
+- `quoteRent(prices, hours)`: exactly 168 hours with a weekly price gives the weekly price as set. Otherwise full 24-hour days at the daily price, plus the leftover hours at the lower of (hours x hourly price) and one day. With no hourly price, any leftover part of a day costs one full day. It returns the breakdown and the `dailyRate` to copy into the rental. `billableHours(start, end)` rounds a part hour up. The item's minimum, the 7-day maximum and "1 hour only with an hourly price" are checked by the request handler, not by the pricing function. Bad input throws a `RangeError`
+- `parseCancelPolicy`, `parseLateFeeRule` and `parseGraceMinutes` (zod) check the JSON from the settings table or from `rentals.rules`: no unknown fields, no duplicate tiers, percent 0 to 100, at most 2 decimals. Percentages and multipliers become whole hundredths and the tiers are sorted from the shortest window to the longest. `cancelPolicySettingKey('MODERATE')` gives `cancel_policy_moderate`
+- `quoteCancellationFee`: the fee is a percent of the rent total, or `min(daily rate, rent total)` for `one_day_rent`. It returns `fee`, `hoursBeforeStart` and `tierUnderHours`. A fee of "0.00" means no charge is saved. `quoteEarlyReturn`: waived = unused full 24-hour days x daily rate x waiver %, never more than the rent total, partial days earn nothing, `rentDue` = rent total minus waived
+- `quoteLateFee`: charging starts when the grace period ends, each started late hour costs daily rate / 24, a 24-hour block costs at most `day_cap_multiplier` daily rates, and from the second block that block's fee is multiplied by `from_second_day_multiplier`. It returns one entry per late day, because the plan saves one charge per day
+
+## Why I decided things
+- PostgreSQL 18, not 16: PostGIS 3.7 works with it. Cost: CI must use a 18 image
+- Redis in Docker, Postgres native: matches CI. Cost: Docker Desktop must be open, port 16379
+- OTP in Redis, not a table: schema stays 24 tables. Cost: Redis down means OTP and rate limits stop
+- Redis down: OTP stops (fails closed, 503), login keeps working without rate limits (fails open)
+- No BullMQ, cron with @nestjs/schedule instead. Cost: no automatic retries, two servers would run each cron twice until a Redis lock exists, every job must be safe to run twice. Escape hatch: outbox table or BullMQ later
+- Emails and image processing run inline. Matching nearby owners for "Looking to rent" runs as an event handler
+- No online payments in v1: cash at handover, system only records amounts
+- Admin is the only staff role. Roles are USER and ADMIN. Status ACTIVE / SUSPENDED / BANNED
+- Only `name` editable on /users/me. Phone change needs re-verification, postponed until SMS exists
+- Kept `backend` / `frontend` names (not api / web)
+- Console email adapter for now. Cost: real users can't get OTP until a real provider is wired (Week 11)
+- Test stack: Vitest 4 + Supertest, Playwright later. SWC plugin needed because esbuild breaks Nest injection
+- Removed vite-tsconfig-paths: I use no path aliases, and it broke `npm ci` in CI
+- Separate test database, because tests create and delete users constantly
+- Unit tests for pure logic (pricing, fees), e2e for flows
+- Run tests locally before pushing (fast, private), CI repeats them on a clean machine
+- Dump script asks git for the file list instead of a hand-written list, so new files can't be missed
+- Commit from the repo root so changes outside `backend` aren't left behind
+- Constant-work login: always one argon2 check, so timing doesn't show which emails exist. The unit test asserts that `verify` is called once on every path instead of measuring milliseconds, because time-based tests are flaky
+- Redis log-once uses a `down` flag, because ioredis emits an error on every failed reconnect
+- OTP fails closed, login fails open. A 6-digit code has 1M possibilities, so guess counting is its whole defence and skipping it allows brute force (cost: nobody can verify email during a Redis outage). A password sits behind argon2, and failing closed would lock everyone out on a Redis blip
+- Login limit key includes the IP, so a stranger can't lock the owner out from the owner's IP. Cost: many IPs attacking one account aren't limited, and a spray from a shared IP can block it for 15 minutes. Raise the IP limit if the pilot shows trouble
+- `trust proxy` stays off in development, because turning it on without a proxy lets clients fake their IP. It has to be set correctly at deploy, otherwise behind Nginx everyone shares one bucket
+- Verified-email guard answers 403 with a `code`, not 401, because the user is known. It fails closed: no user on the request means 403
+- Test the verified-email guard with a test-only `ProbeModule`, because no real route needs it yet
+- Password reset uses a long random link token, not a 6-digit code, because a reset takes over the account and the 1M-possibility odds of a code are not enough for that
+- Reset marks the email verified because the user just proved control of the mailbox
+- The reset service is called straight from the controller and not through `AuthService`, so `AuthService` and its spec stay untouched
+- No `*` for CORS, because the API uses cookies and browsers refuse `*` with credentials. Bad CORS config stops the app at startup, like the other env checks
+- The refresh cookie is `sameSite=lax`, so in production the frontend and the API must share one registrable domain (or one Nginx origin), otherwise refresh fails
+- CI type-checks with a `typecheck` script, because Vitest doesn't check types, so a type error in a test file passed everywhere until now. It runs before build because it's quick and fails early
+- The settings key is the primary key, not a UUID, because a setting is identified by its name and nothing points at it by id. I added a `description` column for the admin Settings screen. `updated_by` is `ON DELETE SET NULL`
+- Ordinary categories use `min_trust` 0, because verifying an email doesn't change `trust_level` (it stays 0 until an admin approves an ID, which sets 2). Email verification is enforced by `VerifiedEmailGuard`. If email verification should set `trust_level` 1 later, the seeds move to 1
+- I added a `position` column to categories for display order. The seed is flat, subcategories are added by an admin later. Checklist item shapes are checked by the app, the database only requires an array
+- Condition grades NEW, LIKE_NEW, GOOD and FAIR are my pick, because the plan doesn't list values. Half-filled drafts are allowed (the create form is multi-step), but live items are always complete, because an item with no price would break rental pricing
+- The composite foreign key and the extra unique constraint on `items` make the rental's owner column unable to drift from the item's owner. Only the cheap state rules are in the database, the full state machine stays in one service, as in the plan
+- Integer poisha, never decimal numbers, because `0.1 x 3` isn't exactly `0.3` (a test pins `0.10 x 3 = 0.30`). Part hours are rounded up (favours the owner, simple maths). The weekly price applies only to exactly 168 hours and is used as the owner set it, even above 7 days' rent
+- The fee settings JSON is checked in app code with zod (the future admin settings endpoint will use the same parsers). Late fee: charging counts from the end of the grace period (61 minutes late costs 1 hour). The other reading, charging all lateness once the grace is exceeded, would be a one-line change. The second-day multiplier applies hour by hour to the second 24-hour block and later ones. An e2e test runs the real seeded rows through the parsers and the plan's numbers, so a typo in a seed shows up
+
+## Step journal
+Setup phase
+- Read proposal v3.1, repo and backend/frontend pushed, Hello World, ESM chosen
+- Found Postgres 18.6, created `rentcircle` with 3 extensions, PostGIS 3.7 confirmed
+- Packages, .env, env.ts, TypeORM connection, health module, migration tooling, Extensions migration
+- Users and sessions entities + migration (commit 1e841e0)
+- Register, login, refresh rotation, logout code
+- Redis: Docker, then port fix. ioredis, RedisService, health check shows redis up and down
+
+Auth phase
+- Checked state, ran 12 auth requests (register, login, refresh, reuse, logout), all passed
+- Adapters (console email and SMS), email OTP in Redis, all tests passed
+- JwtAuthGuard, RolesGuard, @CurrentUser, GET/PATCH /users/me, all passed incl. suspended-account check
+- README and dump script
+
+Testing and CI phase
+- Test Step 1: SWC for Vitest, shared `configureApp`, removed starter controller, health e2e test (3 tests)
+- Test Step 2: GitHub Actions CI (PostGIS 18 + Redis). Fixed lockfile failure, CI on Node 24. Runs green
+- Test Step 3: separate `rentcircle_test` DB, `.env.test`, test helpers, register e2e tests (11 tests total), bumped actions to v5. CI green
+- Set up these notes
+- Test Step 4: OTP and verify-email e2e tests (24 tests total). CI green
+- Test Step 5: login, refresh and logout e2e tests (46 tests total). CI green
+- Test Step 6: `/users/me` and guard e2e tests, first unit test (RolesGuard), fixed null-name bug, `npm test` added to CI (expected 7 unit + 72 e2e, confirm they passed)
+- Replaced the dump script with one that lists every file git knows (root `make-dump.ps1`)
+- Test Step 6 confirmed: 7 unit and 72 e2e tests passed, CI green
+- Step 7: dummy-hash login (constant-work), Redis error listener (one warning, one "restored"), 7 new unit tests (14 unit, 72 e2e)
+- Step 8: fail-closed OTP, 503 when Redis is down, checked by hand with the container stopped, 4 new unit tests (18 unit, 72 e2e)
+- Step 9: VerifiedEmailGuard, `emailVerified` on `AuthUser`, e2e through the test-only probe route (21 unit, 76 e2e)
+- Step 10: login rate limits (per IP + account and per IP, Redis, fixed 15 min window), 10 new unit tests and 7 new e2e tests (31 unit, 83 e2e). All passed, CI green
+- Step 11: forgot and reset password (Redis token hash, single use, ends all sessions), 12 new unit tests and 14 new e2e tests (43 unit, 97 e2e)
+- Step 12: helmet and CORS allow-list, 9 new unit tests and 9 new e2e tests (52 unit, 106 e2e). The first e2e run had 2 failures from a wrong assumption about `Allow-Credentials` in my tests, I fixed the two tests and the app stayed as it was
+- Step 13: `typecheck` script and CI step, proven locally with a deliberate type error in a test file (52 unit, 106 e2e)
+- Step 14: settings table with seeded rental defaults, `SettingsService`, `resetState` keeps the seed data, 3 new unit and 12 new e2e tests (55 unit, 118 e2e)
+- Step 15: categories table and seed, public `GET /categories`, 7 new unit and 14 new e2e tests (62 unit, 132 e2e)
+- Step 16: items, item_photos and blocked_dates tables, entities, `ItemsModule`, 21 new e2e tests (62 unit, 153 e2e)
+- Step 17: rentals table with the overlap exclusion constraint, entity, `RentalsModule`, 20 new e2e tests including the simultaneous-accepts race (62 unit, 173 e2e)
+- Step 18: rent pricing and money helpers, 41 new unit tests including the plan's examples (103 unit, 173 e2e)
+- Step 19: validators for the fee settings, cancellation fee, early-return waiver and late fee, 72 new unit tests and 3 new e2e tests (175 unit, 176 e2e). All passed, CI green
