@@ -21,3 +21,19 @@ export function fromMinor(minor: number): string {
   }
   return `${Math.floor(minor / 100)}.${String(minor % 100).padStart(2, '0')}`;
 }
+
+
+
+// Rounds (the factors multiplied together) / divisor to the nearest whole number, halves go up.
+// Exact: the product can be larger than a safe integer, so it is computed with BigInt.
+export function mulDivRound(factors: number[], divisor: number): number {
+  const valid = (n: number) => Number.isSafeInteger(n) && n >= 0;
+  if (factors.length === 0 || !factors.every(valid) || !valid(divisor) || divisor === 0) {
+    throw new RangeError('mulDivRound needs whole, non-negative numbers and a divisor above 0');
+  }
+
+  const product = factors.reduce((total, n) => total * BigInt(n), 1n);
+  const result = (product + BigInt(divisor) / 2n) / BigInt(divisor);
+  if (result > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError('Amount is too large');
+  return Number(result);
+}
