@@ -13,6 +13,7 @@ import { SettingsModule } from './settings/settings.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
 import { ItemsModule } from './items/items.module.js';
 import { RentalsModule } from './rentals/rentals.module.js';
+import { AuditModule } from './audit/audit.module.js';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { RentalsModule } from './rentals/rentals.module.js';
     CategoriesModule,
     ItemsModule,
     RentalsModule,
+    AuditModule,
   ],
   controllers: [],
   providers: [],
