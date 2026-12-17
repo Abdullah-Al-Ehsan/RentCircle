@@ -13,3 +13,4 @@ export class AuditService {
     await manager.query(INSERT_AUDIT_SQL, buildAuditRow(entry));
   }
 }
+
