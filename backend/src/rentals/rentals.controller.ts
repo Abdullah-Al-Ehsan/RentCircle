@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -13,6 +14,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import type { AuthUser } from '../auth/decorators/current-user.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { VerifiedEmailGuard } from '../auth/guards/verified-email.guard.js';
+import { CancelRentalDto } from './dto/cancel-rental.dto.js';
 import { CreateRentalDto } from './dto/create-rental.dto.js';
 import { RejectRentalDto } from './dto/reject-rental.dto.js';
 import { RentalTransitionsService } from './rental-transitions.service.js';
@@ -52,5 +54,25 @@ export class RentalsController {
     @Req() req: Request,
   ) {
     return this.transitions.reject(current, id, dto.reason, { ip: req.ip });
+  }
+
+  // What cancelling would cost right now. Nothing changes.
+  @Get(':id/cancellation-quote')
+  cancellationQuote(
+    @CurrentUser() current: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.transitions.quoteCancellation(current, id);
+  }
+
+  // Either side cancels (an admin too). The renter may owe a fee, the owner earns a strike.
+  @Patch(':id/cancel')
+  cancel(
+    @CurrentUser() current: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CancelRentalDto,
+    @Req() req: Request,
+  ) {
+    return this.transitions.cancel(current, id, dto.reason, { ip: req.ip });
   }
 }
